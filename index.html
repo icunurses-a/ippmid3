@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CardioExam Pro - Medical Mastery</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            transition: background-color 0.3s ease;
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .option-btn {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .option-btn:hover:not(:disabled) {
+            transform: translateX(8px);
+            background-color: #f3f4f6;
+        }
+
+        .correct-anim {
+            animation: bounce 0.5s ease;
+            background-color: #dcfce7 !important;
+            border-color: #22c55e !important;
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.02); }
+        }
+
+        .timer-warning {
+            color: #ef4444;
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+
+        .split-screen {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+        }
+
+        .progress-bar-fill {
+            transition: width 0.5s ease-in-out;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen">
+
+    <!-- Config Screen -->
+    <div id="setup-screen" class="max-w-4xl mx-auto p-6 pt-12">
+        <div class="text-center mb-10">
+            <h1 class="text-4xl font-bold text-blue-600 mb-2">CardioExam Pro 🩺</h1>
+            <p class="text-slate-500">Configure your session and start learning</p>
+        </div>
+
+        <div class="grid md:grid-cols-2 gap-6">
+            <!-- Left Side: Basic Config -->
+            <div class="glass-card p-6 rounded-2xl shadow-xl">
+                <h2 class="text-xl font-semibold mb-4 flex items-center gap-2">
+                    <span>⚙️</span> Setup Parameters
+                </h2>
+                
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium mb-1">Number of Questions</label>
+                        <select id="q-count" class="w-full p-2 rounded-lg border">
+                            <option value="10">10 Questions</option>
+                            <option value="20">20 Questions</option>
+                            <option value="30">30 Questions</option>
+                            <option value="all">All Available</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium mb-1">Timer Duration</label>
+                        <select id="timer-style" class="w-full p-2 rounded-lg border">
+                            <option value="none">No Timer</option>
+                            <option value="short">Small (30s / Question)</option>
+                            <option value="med">Standard (1 min / Question)</option>
+                            <option value="long">Extended (2 mins / Question)</option>
+                        </select>
+                    </div>
+
+                    <div class="flex items-center gap-4 py-2">
+                        <label class="flex items-center gap-2 cursor-pointer">
+                            <input type="checkbox" id="shuffle" checked class="w-4 h-4 text-blue-600">
+                            <span class="text-sm">Shuffle Questions/Answers</span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Side: Mode & Theme -->
+            <div class="glass-card p-6 rounded-2xl shadow-xl">
+                <h2 class="text-xl font-semibold mb-4 flex items-center gap-2">
+                    <span>🎨</span> Experience
+                </h2>
+                
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium mb-1">Learning Mode</label>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button onclick="setMode('easy')" id="mode-easy" class="mode-btn p-2 rounded-lg border-2 border-blue-500 bg-blue-50 text-blue-700 font-medium">Easy</button>
+                            <button onclick="setMode('comprehensive')" id="mode-comp" class="mode-btn p-2 rounded-lg border-2 border-transparent bg-slate-100">Comprehensive</button>
+                        </div>
+                        <p id="mode-desc" class="text-xs text-slate-500 mt-2">Instant feedback without deep rationales.</p>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium mb-1">UI Layout</label>
+                        <select id="layout-style" class="w-full p-2 rounded-lg border">
+                            <option value="single">Single Column (Focused)</option>
+                            <option value="split">Split Screen (Ref. Mode)</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium mb-1">Celebration Style</label>
+                        <select id="celeb-style" class="w-full p-2 rounded-lg border">
+                            <option value="confetti">Confetti Explosion 🎉</option>
+                            <option value="simple">Minimal Glow ✨</option>
+                            <option value="none">Disabled</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="mt-10 text-center">
+            <button onclick="startExam()" class="bg-blue-600 hover:bg-blue-700 text-white px-12 py-4 rounded-full text-xl font-bold shadow-lg transform hover:scale-105 transition-all">
+                Start Exam Now
+            </button>
+        </div>
+    </div>
+
+    <!-- Exam Screen -->
+    <div id="exam-screen" class="hidden">
+        <!-- Header / Progress Area -->
+        <nav class="sticky top-0 z-50 bg-white border-b p-4 shadow-sm">
+            <div class="max-w-6xl mx-auto flex items-center justify-between">
+                <div class="flex items-center gap-4">
+                    <span id="timer-display" class="font-mono text-xl font-bold bg-slate-100 px-3 py-1 rounded">00:00</span>
+                    <div class="hidden md:block h-2 w-48 bg-slate-200 rounded-full overflow-hidden">
+                        <div id="progress-bar" class="progress-bar-fill h-full bg-blue-500 w-0"></div>
+                    </div>
+                </div>
+                <div class="flex items-center gap-3">
+                    <button onclick="toggleFlag()" id="flag-btn" class="p-2 rounded-lg hover:bg-slate-100 text-slate-500" title="Flag for Review">
+                        🚩
+                    </button>
+                    <button onclick="endExam()" class="bg-red-50 text-red-600 px-4 py-2 rounded-lg font-medium hover:bg-red-100">
+                        End Exam
+                    </button>
+                </div>
+            </div>
+        </nav>
+
+        <main class="max-w-6xl mx-auto p-6">
+            <div id="content-container" class="transition-all duration-300">
+                <div id="question-area" class="space-y-6">
+                    <!-- Dynamic Content -->
+                </div>
+            </div>
+
+            <!-- Footer Controls -->
+            <div class="mt-8 flex justify-between items-center border-t pt-6">
+                <button onclick="prevQuestion()" id="prev-btn" class="px-6 py-2 rounded-lg border disabled:opacity-30">Previous</button>
+                <div class="flex gap-2">
+                    <button onclick="skipQuestion()" class="px-6 py-2 rounded-lg text-slate-500 hover:bg-slate-100">Skip</button>
+                    <button onclick="nextQuestion()" id="next-btn" class="px-8 py-2 rounded-lg bg-blue-600 text-white font-semibold">Next Question</button>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Review/Result Screen -->
+    <div id="result-screen" class="hidden max-w-4xl mx-auto p-6 pt-12 text-center">
+        <h2 class="text-5xl font-bold mb-4">Exam Complete!</h2>
+        <div id="score-circle" class="w-48 h-48 rounded-full border-8 border-blue-500 flex flex-col items-center justify-center mx-auto mb-8">
+            <span id="final-score" class="text-4xl font-bold">0%</span>
+            <span class="text-sm text-slate-500 uppercase tracking-widest">Score</span>
+        </div>
+        
+        <div id="quick-review" class="text-left bg-white p-6 rounded-2xl shadow-md mb-8">
+            <h3 class="font-bold text-xl mb-4">Quick Review Summary</h3>
+            <div id="review-list" class="space-y-3">
+                <!-- Dynamic Summary -->
+            </div>
+        </div>
+
+        <button onclick="location.reload()" class="bg-blue-600 text-white px-10 py-3 rounded-full font-bold">Try Again</button>
+    </div>
+
+    <script>
+        const RAW_QUESTIONS = [
+            { q: "Hypertension is defined as sustained blood pressure of:", a: "B", options: ["A. ≥120/70 mmHg", "B. ≥130/80 mmHg", "C. ≥140/90 mmHg", "D. ≥150/100 mmHg"], rationale: "According to current guidelines, sustained readings above 130/80 mmHg are the threshold for hypertension.", page: "Hypertension (Intro)" },
+            { q: "Normal blood pressure is defined as:", a: "C", options: ["A. <130/80 mmHg", "B. <140/90 mmHg", "C. <120/80 mmHg", "D. <110/70 mmHg"], rationale: "Normal BP is strictly defined as less than 120/80 mmHg.", page: "Hypertension (Intro)" },
+            { q: "Stage 1 hypertension is classified as:", a: "A", options: ["A. Mild", "B. Moderate", "C. Severe", "D. Critical"], rationale: "Stage 1 is the mildest clinical form of hypertension classification.", page: "Hypertension (Intro)" },
+            { q: "Stage 2 hypertension systolic BP range is:", a: "C", options: ["A. 140–159 mmHg", "B. 150–169 mmHg", "C. 160–179 mmHg", "D. ≥180 mmHg"], rationale: "Stage 2 starts when the systolic pressure reaches or exceeds 160 mmHg.", page: "Hypertension (Classification)" },
+            { q: "Severe hypertension is defined as systolic BP:", a: "C", options: ["A. ≥160 mmHg", "B. ≥170 mmHg", "C. ≥180 mmHg", "D. ≥190 mmHg"], rationale: "Hypertensive urgency/emergency thresholds usually involve readings ≥180 mmHg.", page: "Hypertension (Classification)" },
+            { q: "A complication of hypertension includes all EXCEPT:", a: "D", options: ["A. Stroke", "B. Renal failure", "C. Myocardial infarction", "D. Asthma"], rationale: "Asthma is a pulmonary condition unrelated to systemic blood pressure elevation.", page: "Complications" },
+            { q: "Increased peripheral vascular resistance leads to:", a: "B", options: ["A. Vasodilation", "B. Vasoconstriction", "C. Bradycardia", "D. Reduced preload"], rationale: "Resistance increases when the vessel diameter decreases (vasoconstriction).", page: "Physiology" },
+            { q: "Activation of RAAS causes:", a: "C", options: ["A. ↓ Angiotensin II", "B. Vasodilation", "C. Sodium retention", "D. Potassium excretion only"], rationale: "RAAS triggers aldosterone, which primarily retains sodium and water.", page: "Physiology" },
+            { q: "Angiotensin II primarily causes:", a: "B", options: ["A. Bradycardia", "B. Vasoconstriction", "C. Diuresis", "D. Vasodilation"], rationale: "Angiotensin II is a potent vasoconstrictor that raises BP.", page: "Physiology" },
+            { q: "The main treatment goal of hypertension is to:", a: "C", options: ["A. Increase cardiac output", "B. Increase blood volume", "C. Reduce vascular tone or blood volume", "D. Increase heart rate"], rationale: "Lowering pressure is achieved by reducing the 'pipes' tightness (tone) or 'fluid' volume.", page: "Goals" },
+            { q: "Hydralazine is classified as:", a: "C", options: ["A. Beta blocker", "B. Diuretic", "C. Vasodilator", "D. Calcium channel blocker"], rationale: "Direct arteriolar vasodilator.", page: "Antihypertensives" },
+            { q: "Nitroprusside acts mainly by:", a: "B", options: ["A. Blocking calcium channels", "B. Increasing NO and cGMP", "C. Blocking beta receptors", "D. Blocking sodium channels"], rationale: "Acts by releasing nitric oxide directly into the bloodstream.", page: "Emergency Drugs" },
+            { q: "Nitroprusside is preferred in:", a: "C", options: ["A. Chronic hypertension", "B. Mild hypertension", "C. Hypertensive crisis", "D. Pregnancy only"], rationale: "Rapid onset/offset makes it ideal for emergencies.", page: "Emergency Drugs" },
+            { q: "A major toxicity of nitroprusside is:", a: "B", options: ["A. Bradycardia", "B. Cyanide toxicity", "C. Hypoglycemia", "D. Hyperkalemia"], rationale: "Metabolism of nitroprusside releases cyanide molecules.", page: "Toxicology" },
+            { q: "Clonidine works by:", a: "B", options: ["A. Blocking beta receptors", "B. Stimulating alpha-2 receptors centrally", "C. Blocking calcium channels", "D. Increasing renin release"], rationale: "Reduces sympathetic outflow from the brain.", page: "Antihypertensives" },
+            { q: "Methyldopa is preferred in hypertension during:", a: "C", options: ["A. Renal failure", "B. Elderly", "C. Pregnancy", "D. Heart failure"], rationale: "Proven safety profile for fetal development.", page: "Pregnancy" },
+            { q: "A side effect of clonidine is:", a: "B", options: ["A. Insomnia", "B. Rebound hypertension", "C. Hyperactivity", "D. Tachycardia"], rationale: "Abrupt cessation causes severe hypertensive spikes.", page: "Side Effects" },
+            { q: "ACE inhibitors and ARBs should be avoided in pregnancy because they cause:", a: "B", options: ["A. Pulmonary edema", "B. Fetal renal failure", "C. Hypoglycemia", "D. Bradycardia"], rationale: "These drugs are teratogenic to fetal kidneys.", page: "Pregnancy" },
+            { q: "Calcium channel blockers reduce blood pressure mainly by:", a: "B", options: ["A. Increasing HR", "B. Vasodilation", "C. Increasing preload", "D. Increasing sodium retention"], rationale: "Relaxation of smooth muscle in arterial walls.", page: "CCBs" },
+            { q: "A common side effect of calcium channel blockers is:", a: "B", options: ["A. Diarrhea", "B. Peripheral edema", "C. Cough", "D. Hypoglycemia"], rationale: "Increased capillary pressure leads to ankle swelling.", page: "CCBs" },
+            { q: "Heart failure is defined as:", a: "B", options: ["A. Excessive cardiac output", "B. Inability of the heart to meet body demands", "C. Increased blood pressure", "D. Arrhythmia"], rationale: "Supply cannot meet demand.", page: "Heart Failure" },
+            { q: "In heart failure, cardiac output is:", a: "C", options: ["A. Increased", "B. Normal", "C. Decreased", "D. Unchanged"], rationale: "The pump is weak, so flow decreases.", page: "Heart Failure" },
+            { q: "RAAS activation in HF causes:", a: "B", options: ["A. Decreased preload", "B. Fluid retention", "C. Vasodilation", "D. Reduced workload"], rationale: "The body tries to compensate for low flow by keeping salt/water.", page: "Heart Failure" },
+            { q: "Sympathetic overactivity in HF leads to:", a: "C", options: ["A. ↓ HR", "B. ↓ workload", "C. Myocardial remodeling", "D. Vasodilation"], rationale: "High adrenaline causes structural changes to the heart.", page: "Heart Failure" },
+            { q: "A common clinical sign of heart failure is:", a: "A", options: ["A. Dyspnea", "B. Polyuria", "C. Hypertension only", "D. Fever"], rationale: "Shortness of breath due to fluid backup.", page: "Clinical Signs" },
+            { q: "The main treatment goal in HF is to:", a: "C", options: ["A. Increase preload", "B. Increase blood volume", "C. Optimize cardiac workload", "D. Increase heart rate"], rationale: "Make the pump more efficient with less effort.", page: "Goals" },
+            { q: "Diuretics in HF are mainly used to:", a: "B", options: ["A. Increase contractility", "B. Reduce preload", "C. Increase BP", "D. Slow heart rate"], rationale: "Dump extra fluid to ease the load on the heart.", page: "HF Meds" },
+            { q: "Hydralazine + nitrates are preferred in HF during:", a: "B", options: ["A. Renal failure", "B. Pregnancy", "C. Diabetes", "D. Arrhythmia"], rationale: "Alternative to ACE inhibitors in pregnancy.", page: "HF Meds" },
+            { q: "Digoxin improves HF by:", a: "B", options: ["A. Reducing HR only", "B. Increasing contractility", "C. Vasodilation", "D. Diuresis"], rationale: "Positive inotropic effect.", page: "HF Meds" },
+            { q: "A nursing alert with digoxin therapy is:", a: "B", options: ["A. Monitor blood glucose", "B. Monitor for toxicity", "C. Monitor liver enzymes", "D. Monitor cholesterol"], rationale: "Narrow therapeutic window requires close watching.", page: "Nursing" },
+            { q: "Arrhythmia is defined as:", a: "B", options: ["A. High blood pressure", "B. Irregular heart rhythm", "C. Heart failure", "D. Myocardial infarction"], rationale: "Any rhythm outside of normal sinus.", page: "Arrhythmia" },
+            { q: "A cause of arrhythmia includes:", a: "A", options: ["A. Electrolyte imbalance", "B. Dehydration only", "C. Infection only", "D. Anemia only"], rationale: "Potassium or magnesium shifts are common triggers.", page: "Causes" },
+            { q: "Palpitations are considered:", a: "B", options: ["A. Diagnostic", "B. Clinical manifestation", "C. Laboratory finding", "D. Imaging result"], rationale: "It is a symptom the patient feels.", page: "Symptoms" },
+            { q: "ECG is required to:", a: "B", options: ["A. Treat arrhythmia", "B. Confirm arrhythmia diagnosis", "C. Prevent arrhythmia", "D. Control blood pressure"], rationale: "Gold standard for rhythm visualization.", page: "Diagnosis" },
+            { q: "Class IA antiarrhythmic drugs block:", a: "C", options: ["A. Ca²⁺ channels", "B. K⁺ channels", "C. Na⁺ channels", "D. Beta receptors"], rationale: "Sodium channel blockers (Vaughan-Williams Class I).", page: "Antiarrhythmics" },
+            { q: "Procainamide belongs to:", a: "C", options: ["A. Class IB", "B. Class IC", "C. Class IA", "D. Class II"], rationale: "Classic Class IA agent.", page: "Antiarrhythmics" },
+            { q: "Lidocaine shortens action potential and is used in:", a: "B", options: ["A. Atrial arrhythmias", "B. Ventricular tachycardia", "C. Bradycardia", "D. Heart failure"], rationale: "Primary use for ventricular instability.", page: "Antiarrhythmics" },
+            { q: "Flecainide is classified as:", a: "B", options: ["A. Class IB", "B. Class IC", "C. Class II", "D. Class IV"], rationale: "Class IC blocks sodium with slow dissociation.", page: "Antiarrhythmics" },
+            { q: "Beta blockers reduce arrhythmia by:", a: "B", options: ["A. Increasing HR", "B. Blocking beta receptors", "C. Blocking sodium channels", "D. Increasing calcium influx"], rationale: "Blunts the sympathetic trigger.", page: "Antiarrhythmics" },
+            { q: "Propranolol belongs to:", a: "B", options: ["A. Class I", "B. Class II", "C. Class III", "D. Class IV"], rationale: "Class II are the beta blockers.", page: "Antiarrhythmics" },
+            { q: "Amiodarone works by:", a: "C", options: ["A. Blocking Na⁺ only", "B. Blocking Ca²⁺", "C. Blocking K⁺ channels", "D. Blocking alpha receptors"], rationale: "Primarily Class III (Potassium blockers).", page: "Antiarrhythmics" },
+            { q: "A side effect of amiodarone is:", a: "B", options: ["A. Tachycardia", "B. Bradycardia", "C. Diarrhea", "D. Hypertension"], rationale: "Can slow conduction significantly.", page: "Side Effects" },
+            { q: "Verapamil belongs to:", a: "D", options: ["A. Class I", "B. Class II", "C. Class III", "D. Class IV"], rationale: "Class IV are calcium channel blockers.", page: "Antiarrhythmics" },
+            { q: "Verapamil reduces heart rate by blocking:", a: "C", options: ["A. Sodium channels", "B. Potassium channels", "C. Calcium channels", "D. Beta receptors"], rationale: "Specifically L-type calcium channels in nodal tissue.", page: "Physiology" },
+            { q: "A nursing consideration in arrhythmia includes:", a: "C", options: ["A. Avoid monitoring HR", "B. Encourage caffeine intake", "C. Report HR <50 bpm", "D. Ignore dizziness"], rationale: "Bradycardia monitoring is critical.", page: "Nursing" }
+        ];
+
+        let state = {
+            currentIdx: 0,
+            questions: [],
+            answers: {}, // Stores user selection
+            flags: new Set(),
+            timer: 0,
+            interval: null,
+            mode: 'easy',
+            layout: 'single'
+        };
+
+        function setMode(mode) {
+            state.mode = mode;
+            document.querySelectorAll('.mode-btn').forEach(b => b.classList.replace('border-blue-500', 'border-transparent'));
+            document.querySelectorAll('.mode-btn').forEach(b => b.classList.replace('bg-blue-50', 'bg-slate-100'));
+            
+            const btn = mode === 'easy' ? 'mode-easy' : 'mode-comp';
+            document.getElementById(btn).classList.replace('border-transparent', 'border-blue-500');
+            document.getElementById(btn).classList.replace('bg-slate-100', 'bg-blue-50');
+            
+            document.getElementById('mode-desc').innerText = mode === 'easy' 
+                ? "Instant feedback without deep rationales." 
+                : "Includes rationales, hints, and source pages.";
+        }
+
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+        }
+
+        function startExam() {
+            const count = document.getElementById('q-count').value;
+            const shouldShuffle = document.getElementById('shuffle').checked;
+            state.layout = document.getElementById('layout-style').value;
+            
+            // Filter and setup questions
+            let pool = [...RAW_QUESTIONS];
+            if (shouldShuffle) shuffleArray(pool);
+            state.questions = count === 'all' ? pool : pool.slice(0, parseInt(count));
+            
+            // Reset state
+            state.currentIdx = 0;
+            state.answers = {};
+            state.flags.clear();
+
+            // Setup timer
+            const tStyle = document.getElementById('timer-style').value;
+            if (tStyle !== 'none') {
+                const multiplier = tStyle === 'short' ? 30 : tStyle === 'med' ? 60 : 120;
+                state.timer = state.questions.length * multiplier;
+                startTimer();
+            }
+
+            // UI Switch
+            document.getElementById('setup-screen').classList.add('hidden');
+            document.getElementById('exam-screen').classList.remove('hidden');
+            
+            renderQuestion();
+        }
+
+        function startTimer() {
+            clearInterval(state.interval);
+            state.interval = setInterval(() => {
+                state.timer--;
+                const mins = Math.floor(state.timer / 60);
+                const secs = state.timer % 60;
+                const display = document.getElementById('timer-display');
+                display.innerText = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+                
+                if (state.timer < 60) display.classList.add('timer-warning');
+                if (state.timer <= 0) endExam();
+            }, 1000);
+        }
+
+        function renderQuestion() {
+            const q = state.questions[state.currentIdx];
+            const area = document.getElementById('question-area');
+            const progress = ((state.currentIdx + 1) / state.questions.length) * 100;
+            document.getElementById('progress-bar').style.width = `${progress}%`;
+
+            // Adjust layout
+            const container = document.getElementById('content-container');
+            if (state.layout === 'split') {
+                container.classList.add('split-screen');
+            } else {
+                container.classList.remove('split-screen');
+            }
+
+            let html = `
+                <div class="${state.layout === 'split' ? 'bg-white p-6 rounded-2xl border' : ''}">
+                    <div class="flex justify-between items-start mb-4">
+                        <span class="bg-blue-100 text-blue-700 text-xs font-bold px-2 py-1 rounded">QUESTION ${state.currentIdx + 1}/${state.questions.length}</span>
+                        ${state.mode === 'comprehensive' ? `<span class="text-slate-400 text-xs">Source: ${q.page}</span>` : ''}
+                    </div>
+                    <h2 class="text-2xl font-bold mb-6">${q.q}</h2>
+                    <div class="grid gap-3">
+                        ${q.options.map((opt, i) => {
+                            const letter = opt.split('.')[0].trim();
+                            const isAnswered = state.answers[state.currentIdx] !== undefined;
+                            const isCorrect = letter === q.a;
+                            const isSelected = state.answers[state.currentIdx] === letter;
+                            
+                            let style = "border-slate-200 bg-white";
+                            if (isAnswered) {
+                                if (isCorrect) style = "border-green-500 bg-green-50 text-green-700 font-bold";
+                                else if (isSelected) style = "border-red-500 bg-red-50 text-red-700";
+                                else style = "opacity-50 border-slate-100";
+                            }
+
+                            return `
+                                <button onclick="selectOption('${letter}')" 
+                                    ${isAnswered ? 'disabled' : ''}
+                                    class="option-btn text-left p-4 rounded-xl border-2 ${style} flex items-center justify-between group">
+                                    <span>${opt}</span>
+                                    ${isAnswered && isCorrect ? '<span>✅</span>' : ''}
+                                    ${isAnswered && isSelected && !isCorrect ? '<span>❌</span>' : ''}
+                                </button>
+                            `;
+                        }).join('')}
+                    </div>
+                </div>
+            `;
+
+            if (state.layout === 'split') {
+                html += `
+                    <div class="bg-slate-100 p-6 rounded-2xl border border-dashed border-slate-300">
+                        <h3 class="font-bold text-slate-500 mb-4 flex items-center gap-2">📖 Reference & Notes</h3>
+                        <div id="hint-box" class="space-y-4">
+                            ${state.mode === 'comprehensive' ? 
+                                `<p class="text-slate-600 italic">"Carefully consider the ${q.q.toLowerCase().includes('med') ? 'mechanism of action' : 'clinical threshold'} in this scenario."</p>` 
+                                : `<p class="text-slate-400 text-sm">Select an answer to reveal study notes.</p>`}
+                            <div id="dynamic-rationale" class="hidden animate-in fade-in duration-500"></div>
+                        </div>
+                    </div>
+                `;
+            } else if (state.mode === 'comprehensive' && state.answers[state.currentIdx]) {
+                 html += `
+                    <div class="bg-blue-50 p-4 rounded-xl border border-blue-100 mt-4">
+                        <p class="font-bold text-blue-800 mb-1">Rationale:</p>
+                        <p class="text-blue-700">${q.rationale}</p>
+                    </div>
+                 `;
+            }
+
+            area.innerHTML = html;
+            
+            // Check flag
+            const flagBtn = document.getElementById('flag-btn');
+            if (state.flags.has(state.currentIdx)) {
+                flagBtn.classList.replace('text-slate-500', 'text-orange-500');
+                flagBtn.classList.add('bg-orange-50');
+            } else {
+                flagBtn.classList.replace('text-orange-500', 'text-slate-500');
+                flagBtn.classList.remove('bg-orange-50');
+            }
+
+            // Nav buttons
+            document.getElementById('prev-btn').disabled = state.currentIdx === 0;
+            document.getElementById('next-btn').innerText = state.currentIdx === state.questions.length - 1 ? "Finish" : "Next Question";
+        }
+
+        function selectOption(letter) {
+            const q = state.questions[state.currentIdx];
+            state.answers[state.currentIdx] = letter;
+            
+            const isCorrect = letter === q.a;
+            
+            if (isCorrect) {
+                const style = document.getElementById('celeb-style').value;
+                if (style === 'confetti') {
+                    confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
+                }
+            }
+
+            renderQuestion();
+
+            // Auto-advance if easy mode
+            if (state.mode === 'easy' && isCorrect) {
+                setTimeout(() => nextQuestion(), 800);
+            }
+        }
+
+        function toggleFlag() {
+            if (state.flags.has(state.currentIdx)) state.flags.delete(state.currentIdx);
+            else state.flags.add(state.currentIdx);
+            renderQuestion();
+        }
+
+        function skipQuestion() {
+            nextQuestion();
+        }
+
+        function nextQuestion() {
+            if (state.currentIdx < state.questions.length - 1) {
+                state.currentIdx++;
+                renderQuestion();
+            } else {
+                endExam();
+            }
+        }
+
+        function prevQuestion() {
+            if (state.currentIdx > 0) {
+                state.currentIdx--;
+                renderQuestion();
+            }
+        }
+
+        function endExam() {
+            clearInterval(state.interval);
+            document.getElementById('exam-screen').classList.add('hidden');
+            document.getElementById('result-screen').classList.remove('hidden');
+
+            let correct = 0;
+            let reviewHtml = '';
+            
+            state.questions.forEach((q, i) => {
+                const userAns = state.answers[i];
+                const isCorrect = userAns === q.a;
+                if (isCorrect) correct++;
+                
+                reviewHtml += `
+                    <div class="flex items-center justify-between p-3 border-b last:border-0">
+                        <div class="flex items-center gap-3">
+                            <span class="w-6 h-6 rounded-full flex items-center justify-center text-xs ${isCorrect ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}">
+                                ${isCorrect ? '✓' : '✗'}
+                            </span>
+                            <span class="text-sm font-medium truncate max-w-xs">${q.q}</span>
+                        </div>
+                        <span class="text-xs text-slate-400 font-mono">${userAns || 'Skipped'} vs ${q.a}</span>
+                    </div>
+                `;
+            });
+
+            const scorePercent = Math.round((correct / state.questions.length) * 100);
+            document.getElementById('final-score').innerText = `${scorePercent}%`;
+            document.getElementById('review-list').innerHTML = reviewHtml;
+            
+            // Score circle color
+            const circle = document.getElementById('score-circle');
+            if (scorePercent >= 80) circle.style.borderColor = '#22c55e';
+            else if (scorePercent >= 50) circle.style.borderColor = '#eab308';
+            else circle.style.borderColor = '#ef4444';
+        }
+
+        // Initialize
+        window.onload = () => {
+            setMode('easy');
+        };
+    </script>
+</body>
+</html>
